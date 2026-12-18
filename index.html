@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chandreshwar Mandeer in AR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Point your phone at the printed plan and the Chandreshwar Mandeer stands on it, by day or by night.">
+<meta name="theme-color" content="#d9d3c6">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="sky"></div>
+<video id="video" playsinline muted></video>
+<canvas id="frame"></canvas>
+<div id="dusk"></div>
+<canvas id="view" aria-label="3D model of the temple"></canvas>
+<header>
+  <h1>Chandreshwar Mandeer</h1>
+  <button id="close" aria-label="Close the camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</header>
+<div id="aim" aria-live="polite"><svg viewBox="0 0 110 134" aria-hidden="true"><path class="c" d="M3 26V3h23M84 3h23v23M107 108v23H84M26 131H3v-23"/><path class="p" d="M33 30h44v24h-7v42H59v11H51V96H40V54h-7z"/></svg><p>Point the phone at the printed plan</p></div>
+<footer>
+  <div id="light" role="group" aria-label="Time of day"><button id="day" aria-pressed="true">Day</button><button id="night" aria-pressed="false">Night</button></div>
+  <div id="go"><button id="start">Start camera</button><a href="Chandreshwar_Mandeer_AR_plan_A4.pdf" target="_blank" rel="noopener">Print the plan (A4)</a></div>
+  <p id="note" role="alert"></p>
+</footer>
+<div id="load"><i id="bar"></i></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

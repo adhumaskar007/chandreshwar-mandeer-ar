@@ -20,4 +20,4 @@ Point a phone at the printed ground plan and the temple stands on it in 3D, by d
 | `plan/` | What the camera looks for: the printed plan and its tracking points |
 | `app.js` | The page's program (three.js, MindAR and a patch tracker, bundled) |
 
-Textures are CC0 (Poly Haven, ambientCG). Licences of the bundled libraries are in `app.js.LEGAL.txt`.
+Textures are CC0 (Poly Haven, ambientCG). Licences of the bundled libraries are in `licenses.txt`.
