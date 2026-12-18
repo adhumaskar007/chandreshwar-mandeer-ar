@@ -1,0 +1,5 @@
+<script type="module">
+import {Compiler} from './node_modules/mind-ar/dist/mindar-image.prod.js';
+window.run=async()=>{const i=new Image(); i.src='marker_target_s.png'; await i.decode(); const c=new Compiler(); const r=await c.compileImageTargets([i],p=>window.p=p); const b=await c.exportData(); let s=''; const u=new Uint8Array(b); for(let k=0;k<u.length;k+=32768) s+=String.fromCharCode(...u.subarray(k,k+32768)); return {b:btoa(s),t:r[0].trackingData.map(t=>[t.points.length,t.width,t.height]),m:r[0].matchingData.map(m=>[m.maximaPoints.length+m.minimaPoints.length,m.width])}};
+window.ready=1;
+</script>
