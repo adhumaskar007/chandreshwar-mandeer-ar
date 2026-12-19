@@ -10,7 +10,7 @@ const rotAng=(A,B)=>Math.acos(Math.max(-1,Math.min(1,(A[0]*B[0]+A[1]*B[1]+A[2]*B
 
 export class Lock{
   constructor(plan){this.plan=plan;this.cap=100;this.I=new Float32Array(NN);this.reset();}
-  reset(){this.map=[];this.cand=[];this.keys=[];this.pose=null;this.vel=null;this.locked=false;this.good=0;this.state='search';this.paperGone=false;this.against=0;this.frame=0;this.prevS=null;this.cell=0;this.lostFor=0;this.onPlan=false;this.back=0;}
+  reset(){this.map=[];this.cand=[];this.keys=[];this.pose=null;this.vel=null;this.locked=false;this.good=0;this.state='search';this.paperGone=false;this.against=0;this.frame=0;this.prevS=null;this.cell=0;this.lostFor=0;this.onPlan=false;this.back=0;this.safe=null;this.spin=-1;}
   get f(){return this.plan.f;}
   proj(p,X){const {R,t}=p,z=R[6]*X[0]+R[7]*X[1]+R[8]*X[2]+t[2];return [this.f*(R[0]*X[0]+R[1]*X[1]+R[2]*X[2]+t[0])/z+this.plan.cx,this.f*(R[3]*X[0]+R[4]*X[1]+R[5]*X[2]+t[1])/z+this.plan.cy,z];}
   ray(p,u,v){return nrm(ap(T3(p.R),[(u-this.plan.cx)/this.f,(v-this.plan.cy)/this.f,1]));}
@@ -60,15 +60,24 @@ export class Lock{
   turned(p,sx,sy){const a=sx*16/this.f,b=sy*16/this.f,G=rod(-b,a,0);return {R:ortho(mul(G,p.R)),t:ap(G,p.t)};} // picture moved right by sx: turn the camera the other way
 
   // ---- pose from the learned points
-  fromMap(p,wide){
+  fromMap(p,wide,cap=this.cap){
     const {w,h}=this.plan.pyr[0],vis=[];for(const q of this.map){const a=this.proj(p,q.X);if(a[2]>1&&a[0]>-40&&a[1]>-40&&a[0]<w+40&&a[1]<h+40){const d=this.ray(p,a[0],a[1]);q.ang=dot(d,q.view);if(q.ang>(q.flat?.35:.6))vis.push(q);}}
     this.inView=vis.length;if(vis.length<8)return null;
-    if(vis.length>this.cap){for(let i=vis.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[vis[i],vis[j]]=[vis[j],vis[i]];}vis.length=this.cap;}
+    if(vis.length>cap){for(let i=vis.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[vis[i],vis[j]]=[vis[j],vis[i]];}vis.length=cap;}
     let r=null;
     for(const l of wide?[3,2,1,0]:[2,1,0]){const P=[];for(const q of vis){let c=this.align(q,p,l),k=1;if(l===0&&c<.7){c=this.align(q,p,1);k=.35;if(c<.72){c=this.align(q,p,2);k=.1;}}if(l===0)q.c=c;if(c>(l===0?.7:.6))P.push({X:q.X[0],Y:q.X[1],Z:q.X[2],u:q.u,v:q.v,w:c*c*k*Math.min(1,q.sure),q});}
-      const g=P.length>=8?this.plan.refine(p,P,l===3?3.5:l===2?2.4:l===1?1.6:1,false):null;if(g){p={R:g.R,t:g.t};r={...g,n:P.length,P,l};}else if(l===0)return null;}
+      const g=P.length>=8?this.plan.refine(p,P,l===3?3.5:l===2?2.4:l===1?1.6:1,false):null;if(g){p={R:g.R,t:g.t};r={...g,n:P.length,P,l};}else if(l===0||l===3&&cap<this.cap)return null;}
     if(!r||r.l!==0||r.inl<10||r.inl<.45*r.n)return null;
     r.share=r.inl/Math.max(1,vis.length);return r;
+  }
+  search(p,now){ // lost: try where the movement was heading, then places seen before, then viewpoints round about, a few in every frame
+    const b=this.pose,S=this.safe,L=[];
+    if(S&&S.v&&now-S.when<2500){for(const k of [1,.6,1.4]){const q=(now-S.when)*k,v=S.v;L.push({R:ortho(mul(rod(v[0]*q,v[1]*q,v[2]*q),S.p.R)),t:S.p.t.map((x,i)=>x+v[3+i]*q)});}}
+    const key=this.keys.length?this.relocate():null;if(key)L.push(key);
+    if(!this.ring)this.ring=[[7,0],[-7,0],[14,0],[-14,0],[0,8],[0,-8],[22,0],[-22,0],[14,8],[-14,8],[14,-8],[-14,-8],[32,0],[-32,0],[26,9],[-26,9],[42,0],[-42,0]].map(([a,e])=>[a*deg,e*deg]);
+    for(let i=0;i<5;i++){const [a,e]=this.ring[this.spin=(this.spin+1)%this.ring.length],o=i%2&&S?S.p:b;L.push({R:ortho(mul(rod(e,0,0),mul(o.R,rod(0,0,-a)))),t:o.t});}
+    let best=null;for(const q of L){const r=this.fromMap(q,true,45);if(r&&r.inl>=14&&r.err<1.8&&(!best||r.inl>best.inl)){best=r;if(r.inl>=26)break;}}
+    return best?this.fromMap({R:best.R,t:best.t},false)||best:null;
   }
   relocate(){ // looks like a place we have seen? start from there
     const s=this.prevS;let best=null;for(const k of this.keys){const m=this.shift(k.s,s,0,0);if(m.c<(best?best.c:1.1))best={c:m.c,k,m};}
@@ -108,7 +117,7 @@ export class Lock{
   }
 
   // ---- one camera frame. gyro: turn of the camera since the last frame (3x3, camera axes) or null. plan0: pose of the plan when a finder has just seen it
-  step(data,w,h,gyro){
+  step(data,w,h,gyro,now=this.frame*33){
     const pl=this.plan;pl.begin(data,w,h);this.frame++;const s=this.small(),old=this.prevS;this.prevS=s;
     if(!this.pose)return null;
     const a=this.pose;let p;
@@ -121,9 +130,10 @@ export class Lock{
     // while the page is followed well, the learned points are only checked now and then
     const check=!this.onPlan||this.against>0||this.frame%3===0;let M=null;
     if(check&&this.map.length>=12){if(this.against>0&&this.mp)M=this.fromMap(this.mp,true);if(!M)M=this.fromMap(p,this.state==='coast'||!gyro&&g0(this.vel)>.05);if(!M&&p!==raw)M=this.fromMap(raw,true);}
-    if(!M&&this.state==='coast'&&this.frame%4===0&&this.keys.length){const r=this.relocate();if(r){M=this.fromMap(r,true);if(M&&M.inl<14)M=null;}}
-    this.last=M;const mp=M?{R:M.R,t:M.t}:null;if(check)this.mp=mp;const strong=M&&M.inl>=20&&M.err<1.8;let P=null;
-    if(!this.paperGone||strong&&this.frame%15===0){const keep=pl.f;P=pl.track(null,w,h,mp||p);if(!P&&mp&&!this.paperGone)P=pl.track(null,w,h,p);if(!P){pl.pose=null;pl.f=keep;}else if(this.locked)pl.f=keep+(pl.f-keep)*.25;}
+    let mp=M?{R:M.R,t:M.t}:null,P=null;
+    if(!this.paperGone||M&&M.inl>=20&&this.frame%15===0){const keep=pl.f;P=pl.track(null,w,h,mp||p);if(!P&&mp&&!this.paperGone)P=pl.track(null,w,h,p);if(!P){pl.pose=null;pl.f=keep;}else if(this.locked)pl.f=keep+(pl.f-keep)*.25;}
+    if(!M&&!P&&this.map.length>=12&&(M=this.search(p,now)))mp={R:M.R,t:M.t};
+    this.last=M;if(check)this.mp=mp;const strong=M&&M.inl>=20&&M.err<1.8;
     let out=null,src='coast',d=P&&M?this.apart(P,mp):0;
     // how many learned points sit where the page says they should? None of them does when it is the page that has moved
     let fits=1;if(P&&M){let n=0;for(const o of M.P){const c=this.proj(P,[o.X,o.Y,o.Z]);if(Math.hypot(c[0]-o.u,c[1]-o.v)<3)n++;}fits=n/M.P.length;}
@@ -140,7 +150,9 @@ export class Lock{
     else if(M){out=mp;src='map';this.onPlan=false;}
     else this.onPlan=false;
     if(out){
-      const D=mul(out.R,T3(a.R));this.vel=[(D[7]-D[5])/2*.7,(D[2]-D[6])/2*.7,(D[3]-D[1])/2*.7];this.pose={R:out.R,t:out.t};this.state=src;this.lostFor=0;
+      const D=mul(out.R,T3(a.R));this.vel=[(D[7]-D[5])/2*.7,(D[2]-D[6])/2*.7,(D[3]-D[1])/2*.7];const dt=now-(this.then??now-33),was=this.state;this.then=now;
+      if(dt>0&&dt<220&&was!=='coast'){const q=[(D[7]-D[5])/2,(D[2]-D[6])/2,(D[3]-D[1])/2,...out.t.map((x,i)=>x-a.t[i])].map(x=>x/dt),o=this.safe?.v,k=Math.min(1,dt/120);this.safe={p:out,when:now,v:o?q.map((x,i)=>o[i]+(x-o[i])*k):q};}else this.safe={p:out,when:now,v:null};
+      this.pose={R:out.R,t:out.t};this.state=src;this.lostFor=0;
       if(src==='plan'&&!this.locked&&++this.good>=10)this.locked=true;
       if(!(src==='plan'&&this.against>0))this.learn(this.pose,src,M?M.inl:0);
       if(src==='plan'||M.inl>=20){let far=true;const c=this.centre(this.pose);for(const k of this.keys)if(rotAng(k.R,this.pose.R)<9*deg&&Math.hypot(...c.map((v,i)=>v-k.c[i]))<11){far=false;break;}if(far){this.keys.push({R:this.pose.R,t:this.pose.t,c,s});if(this.keys.length>48)this.keys.splice(1+(Math.random()*46|0),1);}}

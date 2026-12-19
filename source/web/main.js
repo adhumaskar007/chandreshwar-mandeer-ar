@@ -74,12 +74,12 @@ let last=performance.now();
 function step(now){
   const dt=Math.min(.1,(now-last)/1000);last=now;const F=finder;
   if(F.vw!==video.videoWidth||F.vh!==video.videoHeight){finder.busy=true;show(false);return prepare().catch(fail);}
-  sx.drawImage(video,0,0,F.w,F.h);const t0=performance.now(),was=lock.locked,p=lock.step(sx.getImageData(0,0,F.w,F.h).data,F.w,F.h,motion.delta());stepMs+=(performance.now()-t0-stepMs)*.05;lock.cap=stepMs>24?55:stepMs>17?75:100;
+  sx.drawImage(video,0,0,F.w,F.h);const t0=performance.now(),was=lock.locked,p=lock.step(sx.getImageData(0,0,F.w,F.h).data,F.w,F.h,motion.delta(),t0);stepMs+=(performance.now()-t0-stepMs)*.05;lock.cap=stepMs>24?55:stepMs>17?75:100;
   if(p&&++seen===2)riseT=0;
   if(!was&&lock.locked){body.classList.add('locked');tell('Locked in place. Walk around it, pinch to zoom, drag to turn.',7000);navigator.vibrate?.(30);}
   tick(dt,now);
   if(p&&seen>=2){fx.drawImage(video,0,0);const k=place(settle(p));draw(arCam,2*k);show(true);}else if(!p){seen=0;shown=null;show(false);}
-  if(!F.busy&&(!lock.pose||lock.state==='coast'&&!lock.paperGone&&now-lastFind>700))find().catch(e=>{console.error(e);});
+  if(!F.busy&&(!lock.pose||lock.state==='coast'&&!lock.paperGone&&lock.lostFor>30&&now-lastFind>2600))find().catch(e=>{console.error(e);});
 }
 let tellT=0;function tell(t,ms){$('tell').textContent=t;body.classList.add('telling');clearTimeout(tellT);tellT=setTimeout(()=>body.classList.remove('telling'),ms);}
 function again(){lock?.reset();if(track)track.pose=null;seen=0;shown=null;resetHand();show(false);body.classList.remove('locked','telling');}
