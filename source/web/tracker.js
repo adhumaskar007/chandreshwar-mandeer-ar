@@ -12,16 +12,16 @@ export function grayPyramid(data,w,h,out,levels=3){
   for(let k=1;k<L.length;k++){const s=L[k-1],t=L[k];for(let y=0;y<t.h;y++){let a=2*y*s.w,b=a+s.w,o=y*t.w;for(let x=0;x<t.w;x++,a+=2,b+=2)t.d[o+x]=(s.d[a]+s.d[a+1]+s.d[b]+s.d[b+1]+2)>>2;}}
   return L;
 }
-const bil=(im,x,y)=>{const w=im.w,X=x|0,Y=y|0,a=x-X,b=y-Y,i=Y*w+X,d=im.d;return (d[i]*(1-a)+d[i+1]*a)*(1-b)+(d[i+w]*(1-a)+d[i+w+1]*a)*b;};
+export const bil=(im,x,y)=>{const w=im.w,X=x|0,Y=y|0,a=x-X,b=y-Y,i=Y*w+X,d=im.d;return (d[i]*(1-a)+d[i+1]*a)*(1-b)+(d[i+w]*(1-a)+d[i+w+1]*a)*b;};
 
-function solve(A,b,n){ // symmetric positive definite, in place
+export function solve(A,b,n){ // symmetric positive definite, in place
   for(let i=0;i<n;i++){let p=A[i*n+i];if(p<1e-12)return false;for(let j=i+1;j<n;j++){const f=A[j*n+i]/p;if(!f)continue;for(let k=i;k<n;k++)A[j*n+k]-=f*A[i*n+k];b[j]-=f*b[i];}}
   for(let i=n-1;i>=0;i--){let s=b[i];for(let k=i+1;k<n;k++)s-=A[i*n+k]*b[k];b[i]=s/A[i*n+i];}
   return true;
 }
-const rod=(x,y,z)=>{const t=Math.hypot(x,y,z),a=t<1e-9?1:Math.sin(t)/t,b=t<1e-9?.5:(1-Math.cos(t))/(t*t);return [1-b*(y*y+z*z),b*x*y-a*z,b*x*z+a*y,b*x*y+a*z,1-b*(x*x+z*z),b*y*z-a*x,b*x*z-a*y,b*y*z+a*x,1-b*(x*x+y*y)];};
-const mul=(A,B)=>{const C=new Array(9);for(let i=0;i<3;i++)for(let j=0;j<3;j++)C[i*3+j]=A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j];return C;};
-const ortho=R=>{let x=[R[0],R[3],R[6]],y=[R[1],R[4],R[7]];const n=v=>{const l=Math.hypot(...v);return v.map(c=>c/l);};x=n(x);const d=x[0]*y[0]+x[1]*y[1]+x[2]*y[2];y=n(y.map((c,i)=>c-d*x[i]));const z=[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]];return [x[0],y[0],z[0],x[1],y[1],z[1],x[2],y[2],z[2]];};
+export const rod=(x,y,z)=>{const t=Math.hypot(x,y,z),a=t<1e-9?1:Math.sin(t)/t,b=t<1e-9?.5:(1-Math.cos(t))/(t*t);return [1-b*(y*y+z*z),b*x*y-a*z,b*x*z+a*y,b*x*y+a*z,1-b*(x*x+z*z),b*y*z-a*x,b*x*z-a*y,b*y*z+a*x,1-b*(x*x+y*y)];};
+export const mul=(A,B)=>{const C=new Array(9);for(let i=0;i<3;i++)for(let j=0;j<3;j++)C[i*3+j]=A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j];return C;};
+export const ortho=R=>{let x=[R[0],R[3],R[6]],y=[R[1],R[4],R[7]];const n=v=>{const l=Math.hypot(...v);return v.map(c=>c/l);};x=n(x);const d=x[0]*y[0]+x[1]*y[1]+x[2]*y[2];y=n(y.map((c,i)=>c-d*x[i]));const z=[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]];return [x[0],y[0],z[0],x[1],y[1],z[1],x[2],y[2],z[2]];};
 
 export class PlanTracker{
   // ref: {w,h,d} grey plan image; meta: {k: pixels per metre, x0, y1: metres at the left and top edge, points:[[x,y]...] per level}
@@ -67,7 +67,7 @@ export class PlanTracker{
     for(let it=0;it<8;it++){
       const A=new Float64Array(n*n),b=new Float64Array(n),lim=(it<3?6:3.2)*scale,J=new Float64Array(2*n);err=0;inl=0;let W=0;
       for(const q of P){
-        const x=R[0]*q.X+R[1]*q.Y+t[0],y=R[3]*q.X+R[4]*q.Y+t[1],z=R[6]*q.X+R[7]*q.Y+t[2],u=x/z,v=y/z,eu=q.u-(f*u+this.cx),ev=q.v-(f*v+this.cy),r=Math.hypot(eu,ev)/lim;if(r>=1)continue;
+        const Z=q.Z||0,x=R[0]*q.X+R[1]*q.Y+R[2]*Z+t[0],y=R[3]*q.X+R[4]*q.Y+R[5]*Z+t[1],z=R[6]*q.X+R[7]*q.Y+R[8]*Z+t[2];if(z<.2)continue;const u=x/z,v=y/z,eu=q.u-(f*u+this.cx),ev=q.v-(f*v+this.cy),r=Math.hypot(eu,ev)/lim;if(r>=1)continue;
         const w=(1-r*r)**2*q.w,rx=x-t[0],ry=y-t[1],rz=z-t[2],fz=f/z;err+=w*(eu*eu+ev*ev);W+=w;inl++;
         // d(point)=omega x (R X) + dt
         J[0]=fz*(-u*ry);J[1]=fz*(rz+u*rx);J[2]=fz*(-ry);J[3]=fz;J[4]=0;J[5]=-fz*u;
@@ -85,10 +85,11 @@ export class PlanTracker{
     return {R:ortho(R),t,f,inl,err:Math.sqrt(err)};
   }
   // data: RGBA of a w x h frame. Returns the pose, or null when the plan is lost.
-  track(data,w,h){
+  begin(data,w,h){if(!this.f)this.f=.82*Math.max(w,h);this.cx=w/2-.5;this.cy=h/2-.5;this.pyr=grayPyramid(data,w,h,this.pyr&&this.pyr[0].w===w&&this.pyr[0].h===h?this.pyr:null,4);return this.pyr;}
+  track(data,w,h,guess){
+    if(guess){this.pose=guess;this.vel=null;this.lost=0;}
     if(!this.pose)return null;
-    if(!this.f)this.f=.82*Math.max(w,h);this.cx=w/2-.5;this.cy=h/2-.5;
-    const pyr=this.pyr=grayPyramid(data,w,h,this.pyr&&this.pyr[0].w===w&&this.pyr[0].h===h?this.pyr:null,4);
+    const pyr=data?this.begin(data,w,h):this.pyr;if(!data){w=pyr[0].w;h=pyr[0].h;}
     let p=this.pose;
     if(this.vel){const v=this.vel;p={R:ortho(mul(rod(v[0],v[1],v[2]),p.R)),t:[p.t[0]+v[3],p.t[1]+v[4],p.t[2]+v[5]]};}
     const a=this.project(p,0,0),b=this.project(p,1,0),c=this.project(p,0,1),px=Math.sqrt(Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])))/this.meta.k; // frame pixels per plan pixel
